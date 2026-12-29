@@ -127,10 +127,8 @@ def load_environment(name, **kwargs):
     env_name, data_split = name[:idx], name[idx + 1 :]
 
     env = make_env(env_name, **kwargs)
-    if hasattr(env, "metadata"):
-        assert isinstance(env.metadata, dict)
-    else:
-        env.metadata = {}
+    # store a copy on the wrapper itself: gym>=0.21 Wrapper.metadata otherwise forwards to self.env, set to None below
+    env.metadata = dict(env.metadata) if isinstance(getattr(env, "metadata", None), dict) else {}
     env.metadata["data_split"] = data_split
     env.metadata["name"] = env_name
     env.metadata["global_feats"] = []
@@ -168,7 +166,7 @@ def load_environment(name, **kwargs):
 def sequence_dataset(env, syn_dataset_dir, preprocess_fn: List[Callable] = [], seed: int = None):
 
 
-    syn_dataset_dir = ''
+    # the data dir comes from the exp spec (`syn_dataset_dir`); it was hard-coded to '' here. '' = current directory
 
     print(f'Loading dataset {syn_dataset_dir} !!!!!')
     print(f'Loading dataset {syn_dataset_dir} !!!!!')

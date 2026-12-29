@@ -400,6 +400,7 @@ class SequenceAugDataset(torch.utils.data.Dataset):
         pred_future_padding: bool = False,
         circular_shift: bool = False,
         shift_ratio: float = 0.1,
+        shift_labels: bool = False,  # rotate the per-agent labels with the agents in circular_shift copies
         seed: Optional[int] = None,
     ):
         if use_seed_dataset:
@@ -444,6 +445,7 @@ class SequenceAugDataset(torch.utils.data.Dataset):
         self.pred_future_padding = pred_future_padding
         self.circular_shift = circular_shift
         self.shift_ratio = shift_ratio
+        self.shift_labels = shift_labels
 
         if env_type == "mpe":
             if use_seed_dataset:
@@ -786,6 +788,8 @@ class SequenceAugDataset(torch.utils.data.Dataset):
 
         if self.include_labels:
             labels = self.fields.labels[path_ind, start : end]  # (1, n_agents, 1)
+            if self.shift_labels:  # observations/actions are rolled above; without this the labels are not
+                labels = array_circular_shift(labels, 1, shift_stride)
             batch["labels"] = labels
         
         return batch

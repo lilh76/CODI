@@ -82,6 +82,8 @@ def main(Config, RUN):
         pred_future_padding=Config.pred_future_padding,
         circular_shift=Config.circular_shift,
         shift_ratio=Config.shift_ratio,
+        shift_labels=getattr(Config, "shift_labels", False),
+        syn_dataset_dir=getattr(Config, "syn_dataset_dir", ""),
         **dataset_extra_kwargs,
     )
 
@@ -116,6 +118,7 @@ def main(Config, RUN):
         use_temporal_attention=Config.use_temporal_attention,
         device=Config.device,
         include_labels=Config.include_labels,
+        label_ego=getattr(Config, "label_ego", False),
     )
 
     diffusion_config = utils.Config(

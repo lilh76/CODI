@@ -21,6 +21,9 @@ constants:
   include_labels: True
   use_label_model: True
   label_model_path: ""
+  syn_dataset_dir: ""  # dir with obs.npy / acs.npy / rew.npy / labels.npy of the CN dataset ("" = current directory)
+  label_ego: True      # egocentric label order: without it the shared-weight model cannot use the labels
+  shift_labels: True   # rotate labels with agents in circular_shift copies (circular_shift: True below)
 
 
 

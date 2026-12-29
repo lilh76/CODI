@@ -1,0 +1,35 @@
+# CODI w Pri. synthesis on CN3: syn_spread.yaml with labels + composition and the paper's target return (-60).
+# Train the model with mpe/spread/mad_mpe_spread3_attn_exp.yaml (label_ego and shift_labels on).
+meta_data:
+  exp_name: "syn"
+  script_path: "run_scripts/synthesize.py"
+  num_workers: 1
+
+variables:
+  log_dir: [
+    ""  # REQUIRED: run dir of the trained CODI w Pri. model (logs/mad_mpe/<dataset>/<job>/<seed>)
+  ]
+
+constants:
+  load_steps: [500000]  # [1000000]
+  synthesizer: "utils.MADSynthesizer"
+  overwrite: True
+  use_ddim_sample: True  # True
+  n_ddim_steps: 15
+
+  n_gen: 20000 # 20000
+  gen_batch_size: 2048 # 2048
+  check_discrepancy: True # True
+  partially_noise: False
+  times_of_regen_upper_limit: 3
+  total_times_of_regen_upper_limit: 5
+  recon_threshold: 0.01 # cn: 0.01, 3m: 0.2
+  each_ig_step_num: 10
+  test_ret: -60  # paper Appendix A.2: target return -60 for CN3
+  condition_guidance_w: 1.2
+  
+  include_labels: True
+  use_composition_tech: True  # compositional diffusion (paper Eq. 8); requires include_labels
+
+  use_legal_model: False
+  use_label_model: False

@@ -247,7 +247,8 @@ class SharedConvAttentionDeconv(nn.Module):
         use_layer_norm: bool = False,
         max_path_length: int = 100,
         use_temporal_attention: bool = True,
-        include_labels: bool = False
+        include_labels: bool = False,
+        label_ego: bool = False,
     ):
         super().__init__()
 
@@ -257,6 +258,10 @@ class SharedConvAttentionDeconv(nn.Module):
 
         self.returns_condition = returns_condition
         self.labels_condition = include_labels
+        # label_ego: agent i's label summary lists the labels in egocentric order (slot 0 = its own label, then the
+        # others in cyclic order). With shared weights and no agent identity in the input, the default absolute-order
+        # vector (the same for every agent) cannot be attributed to an agent, and the trained model ignores the labels.
+        self.label_ego = label_ego
         self.env_ts_condition = env_ts_condition
 
         dims = [transition_dim, *map(lambda m: dim * m, dim_mults)]
@@ -402,8 +407,14 @@ class SharedConvAttentionDeconv(nn.Module):
             agent_onehot = F.one_hot(agent_ids, num_classes=n_agents)  # [n_agents, n_agents]
             agent_onehot = agent_onehot.unsqueeze(0).unsqueeze(0)  # [1, 1, n_agents, n_agents]
             agent_onehot = agent_onehot.expand(bs, 1, n_agents, n_agents)  # [bs, 1, n_agents, n_agents]
-            labels = torch.cat([labels, agent_onehot], dim=-1)  # [bs, 1, n_agents, 1 + n_agents]
-            labels = labels.repeat(1, n_agents, 1, 1) # [bs, n_agents, n_agents, 1 + n_agents]
+            if getattr(self, "label_ego", False):  # row i, slot r = label of agent (i + r) % n_agents; one-hot = slot r
+                ego = (torch.arange(n_agents, device=labels.device)[:, None]
+                       + torch.arange(n_agents, device=labels.device)[None]) % n_agents
+                labels = labels[:, 0][:, ego]  # [bs, n_agents (row i), n_agents (slot r), 1]
+                labels = torch.cat([labels, agent_onehot[:, 0:1].expand(bs, n_agents, n_agents, n_agents)], dim=-1)
+            else:
+                labels = torch.cat([labels, agent_onehot], dim=-1)  # [bs, 1, n_agents, 1 + n_agents]
+                labels = labels.repeat(1, n_agents, 1, 1) # [bs, n_agents, n_agents, 1 + n_agents]
             labels_embed = self.net.labels_mlp_1(labels) # [bs, n_agents, n_agents, e_dim]
             if use_dropout: # train: 1, syn: 0
                 # Bernoulli(probs: 0.75)
@@ -416,7 +427,11 @@ class SharedConvAttentionDeconv(nn.Module):
                 
             if use_composition_tech: # only True during syn
                 mask = torch.zeros((labels_embed.size(0), labels_embed.size(1), labels_embed.size(2), 1)).to(labels_embed.device) # [bs, n_agents, n_agents, 1]
-                mask[:, :, compose_agent_idx] = 1
+                if getattr(self, "label_ego", False):  # agent compose_agent_idx's label sits at slot (j - i) % n in row i
+                    for i_ in range(n_agents):
+                        mask[:, i_, (compose_agent_idx - i_) % n_agents] = 1
+                else:
+                    mask[:, :, compose_agent_idx] = 1
                 labels_embed = mask * labels_embed
                 
             labels_embed = labels_embed.reshape(labels_embed.size(0), labels_embed.size(1), -1) # [bs, n_agents, n_agents, e_dim] -> [bs, n_agents, n_agents * e_dim]

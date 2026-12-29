@@ -44,6 +44,13 @@ python run_experiment.py -e exp_specs/<env_name>/<task>/<dataset>.yaml
 
 You can modify the content in the yaml file to modify the specific experiment settings. 
 
+For CN3, set `syn_dataset_dir` in `exp_specs/mpe/spread/mad_mpe_spread3_attn_exp.yaml`. That spec turns on two label-conditioning options of `CODI_diffusion` (both default to off in the code):
+
+- `label_ego`: each agent receives the agent-quality labels in egocentric order (its own label first). The network shares weights across agents and has no agent-identity input, so with the absolute-order label vector (the same for every agent) the trained model does not use the labels at all.
+- `shift_labels`: the `circular_shift` augmentation rotates the agents' observations and actions; this option rotates the labels with them, so the label keeps pointing at the right agent.
+
+To synthesize CODI w Pri. data on CN3 (ground-truth labels, compositional diffusion, target return -60), set `log_dir` in `exp_specs/syn_spread_codi_pri.yaml` to the trained model's run directory and run `python run_experiment.py -e exp_specs/syn_spread_codi_pri.yaml` in `CODI_diffusion/`.
+
 ### Stitching Stage
 
 The models after training are placed under the directory `logs`. By specifying the path of the model and other hyperparameters. Start trajectory stitching by switching to `CODI_diffusion/` and run:
